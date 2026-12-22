@@ -12,11 +12,12 @@ from pathlib import Path
 from typing import Literal
 from zoneinfo import ZoneInfo
 
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 IST = ZoneInfo("Asia/Kolkata")
+ENVIRONMENTS = ("development", "test", "production")
 
 
 class Settings(BaseSettings):
@@ -33,9 +34,9 @@ class Settings(BaseSettings):
 
     # Persistent application data (pipeline runs, file metadata, data-quality results).
     # Either set DATABASE_URL, or the POSTGRES_* parts below. No credential is hard-coded.
-    database_url_override: str | None = Field(default=None, alias="DATABASE_URL")
+    database_url_override: str | None = Field(default=None, alias="DATABASE_URL", repr=False)
     postgres_user: str = "zippto"
-    postgres_password: str = ""
+    postgres_password: str = Field(default="", repr=False)
     postgres_host: str = "localhost"
     postgres_port: int = 5432
     postgres_db: str = "zippto"
@@ -67,7 +68,7 @@ class Settings(BaseSettings):
     max_logged_errors_per_file: int = 200
 
     # Sign-in. SECRET_KEY signs session tokens; production refuses to start without it.
-    secret_key: str = ""
+    secret_key: str = Field(default="", repr=False)
     session_hours: int = Field(default=8, ge=1, le=72)
     login_max_failures: int = 5
     login_lockout_minutes: int = 15
@@ -98,6 +99,19 @@ class Settings(BaseSettings):
     night_start_hour_ist: int = 0
     night_end_hour_ist: int = 4  # exclusive
     launch_ts_ist: datetime = datetime(2026, 9, 28, 0, 0, tzinfo=IST)
+
+    @field_validator("environment", mode="before")
+    @classmethod
+    def _environment(cls, value: object) -> str:
+        """Accept "Production", " production " or "'production'" as typed into a dashboard; refuse anything else.
+
+        An unknown value must stop the start: silently running a public server in development mode would turn off
+        secure cookies and the SECRET_KEY check and open self-service sign-up.
+        """
+        text = str(value).strip().strip("\"'").strip().lower()
+        if text not in ENVIRONMENTS:
+            raise ValueError(f"ENVIRONMENT must be one of {', '.join(ENVIRONMENTS)}, not {str(value)!r}")
+        return text
 
     @property
     def database_url(self) -> str:

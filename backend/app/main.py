@@ -1,6 +1,7 @@
 """FastAPI application factory."""
 from __future__ import annotations
 
+import os
 import time
 import uuid
 from collections.abc import AsyncIterator
@@ -9,6 +10,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.responses import RedirectResponse
 
 from app.api.routes import analytics, data_quality, health, pipeline, platform, workspace
 from app.core.config import get_settings
@@ -44,6 +46,9 @@ def create_app() -> FastAPI:
         version="3.0.0",
         description="Decision intelligence API for Zippto Night Owl. Sign in at /api/v1/auth/login (browser) or /api/v1/auth/token (API clients).",
     )
+    if os.environ.get("RENDER") and not settings.is_production:
+        # Render sets RENDER=true in every service. A public deployment in development mode has insecure cookies.
+        log.warning("running on Render with ENVIRONMENT=%s; set ENVIRONMENT=production in the service settings", settings.environment)
     signing_key(settings)  # fail at start, not at the first login
     register_exception_handlers(app)
     app.add_middleware(GZipMiddleware, minimum_size=1_000)
@@ -66,6 +71,15 @@ def create_app() -> FastAPI:
         log.info("request", extra={"request_id": request_id, "method": request.method, "path": request.url.path,
                                    "status": response.status_code, "ms": round((time.perf_counter() - start) * 1000, 1)})
         return response
+
+    # The reference lives under /api (see docs_url); the usual FastAPI addresses lead there.
+    @app.get("/docs", include_in_schema=False)
+    def docs_redirect() -> RedirectResponse:
+        return RedirectResponse(app.docs_url or "/api/docs", status_code=307)
+
+    @app.get("/openapi.json", include_in_schema=False)
+    def openapi_redirect() -> RedirectResponse:
+        return RedirectResponse(app.openapi_url or "/api/openapi.json", status_code=307)
 
     app.include_router(health.router)
     app.include_router(health.router, prefix="/api/v1")
