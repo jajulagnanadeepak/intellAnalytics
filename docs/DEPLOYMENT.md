@@ -1,0 +1,86 @@
+# Deployment Guide
+
+The web application goes to Vercel, the API to Render, accounts and logs to managed PostgreSQL. Any host for containers with a persistent disk works for the API.
+
+```
+browser ── https ──► Vercel (static files)
+                        │ /api/*  (rewrite, same origin for the browser)
+                        ▼
+                     Render: API container ──► persistent disk (DuckDB warehouse)
+                        └────────────────────► managed PostgreSQL
+```
+
+The browser only talks to one origin. That is why the session cookie can be strict and no CORS settings are needed.
+
+## Requirements
+
+* API: 1 process, about 1.5 GB of memory while the pipeline runs, 2 GB disk. Free plans with 512 MB are too small.
+* PostgreSQL 14 or newer
+* HTTPS on both sides. With `ENVIRONMENT=production` the session cookie is sent over HTTPS only.
+
+## 1. API on Render
+
+1. Push the repository to GitHub.
+2. In Render choose *New > Blueprint* and select the repository. `render.yaml` creates the database, the disk and the service.
+3. Set `LLM_PROVIDER`, `LLM_MODEL` and `LLM_API_KEY` if you want the language model.
+4. The first start migrates the database and loads the data in the background. `https://<api>/health/ready` answers 200 when it is done.
+5. Open the service shell and create the first account:
+
+   ```bash
+   python -m app.cli create-user --email you@company.com --name "You" --role admin
+   ```
+
+   Create all further accounts on the Settings page. `seed-demo` refuses to run in production.
+
+**Supabase instead of Render PostgreSQL:** remove the `databases` block and set `DATABASE_URL` to the *session pooler* connection string. `postgres://` and `postgresql://` addresses are both accepted.
+
+## 2. Web application on Vercel
+
+1. In [`frontend/vercel.json`](../frontend/vercel.json) replace `YOUR-API-HOST.onrender.com` with the API host and commit.
+2. In Vercel import the repository with root directory `frontend`. The remaining settings come from the file.
+3. Open the site and sign in.
+
+Vercel ends rewritten requests after its proxy time limit. Slow first calculations are prepared in the background when the API starts, so sign in a minute after a deploy.
+
+## 3. Scheduled reports
+
+Run this every hour with the same environment and disk as the API, for example with cron on your own host:
+
+```bash
+python -m app.cli run-schedules
+```
+
+It writes due reports to `$DATA_DIR/reports`. A Render cron job cannot mount the disk of another service. On Render, call the command from the service shell or run API and cron on one machine.
+
+## Environment variables
+
+| Variable | Required | Meaning |
+|---|---|---|
+| `SECRET_KEY` | in production | Signs sessions, at least 32 characters. Changing it signs everyone out. |
+| `DATABASE_URL` or `POSTGRES_*` | yes | Metadata database |
+| `ENVIRONMENT` | yes, `production` | Secure cookies, strict start checks |
+| `DATA_DIR` | yes | Folder on the persistent disk |
+| `PORT` | set by the host | Port of the API |
+| `FORWARDED_ALLOW_IPS` | behind a proxy | Whose forwarded headers to trust; `*` only if the API is reachable through the proxy alone |
+| `RUN_PIPELINE_IF_EMPTY` | no, `true` | Load the data at the first start |
+| `LLM_PROVIDER`, `LLM_MODEL`, `LLM_API_KEY`, `LLM_BASE_URL` | no | Language model of the assistant |
+| `CORS_ORIGINS` | no | Only if browsers call the API from another origin |
+| `SESSION_HOURS`, `LOGIN_MAX_FAILURES`, `LOGIN_LOCKOUT_MINUTES` | no | 8, 5, 15 |
+| `SQL_TIMEOUT_SECONDS`, `SQL_MAX_ROWS` | no | 10, 1000 |
+| `API_UPSTREAM` | web container only | Address of the API for nginx |
+
+## Updates, backup, rollback
+
+* **Update:** deploy the new version. Migrations run at start. If the warehouse structure changed, the API says so; start the pipeline on the monitoring page.
+* **Backup:** PostgreSQL holds the only data that cannot be rebuilt (accounts, saved views, audit log). Use the provider's backups. The warehouse can be rebuilt any time.
+* **Rollback:** redeploy the previous version. `alembic downgrade 0001` removes the Phase 3 tables including accounts.
+
+## Checklist before publishing the repository
+
+- [ ] `git status --ignored` lists `.env`, `data/`, `.venv/` and `node_modules/` as ignored
+- [ ] No secrets in the history: `git log -p | grep -iE "api[_-]?key|password|secret"`, or a scanner such as gitleaks
+- [ ] You are allowed to publish results based on the dataset. The raw files are not in the repository.
+- [ ] A licence file is added. None is included, because the choice is yours.
+- [ ] The host in `frontend/vercel.json` is right
+- [ ] The CI workflow is green, and branch protection requires it
+- [ ] Demo accounts do not exist on public deployments

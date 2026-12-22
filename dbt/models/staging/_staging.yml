@@ -1,0 +1,33 @@
+version: 2
+models:
+  - name: stg_orders
+    description: Cleaned orders (one row per order_id, test orders, duplicates and refund rows removed).
+    columns:
+      - name: order_id
+        data_tests: [unique, not_null]
+  - name: stg_order_refunds
+    description: Refund rows split from orders; order_id is the parent order.
+    columns:
+      - name: refund_id
+        data_tests: [unique, not_null]
+  - name: stg_customers
+    columns:
+      - name: customer_id
+        data_tests: [unique, not_null]
+  - name: stg_stores
+    columns:
+      - name: store_id
+        data_tests: [unique, not_null]
+  - name: stg_riders
+    columns:
+      - name: rider_id
+        data_tests: [unique, not_null]
+  - name: stg_experiment_assignments
+    columns:
+      - name: customer_id
+        data_tests: [unique, not_null]
+  - name: stg_rider_cost_by_hour
+    columns:
+      - name: hour
+        data_tests: [unique, not_null]
+  - name: stg_cost_sheet

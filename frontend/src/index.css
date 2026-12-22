@@ -1,0 +1,95 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/inter';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  color-scheme: light;
+  --bg: #f4f6fb;
+  --surface: #ffffff;
+  --raised: #eef2f9;
+  --line: #dce3ef;
+  --ink: #0e1830;
+  --muted: #52607a;
+  --brand: #1d5fd1;
+  --brand-ink: #ffffff;
+  --accent: #087f99;
+  --good: #08703a;
+  --warn: #8a5200;
+  --bad: #b4232a;
+  --night: #0a86a3;
+  --day: #e8681f;
+  --free: #00a383;
+  --control: #6a4ce2;
+  --neutral: #8a93a5;
+  --pos: #1d6fe0;
+  --neg: #ec4647;
+  --mid: #efefef;
+  --cell-ink: #0e1830;
+  --glow: rgba(29, 95, 209, 0.10);
+}
+
+/* Deep navy, blue for actions, cyan for everything that happens at night. */
+.dark {
+  color-scheme: dark;
+  --bg: #060b1a;
+  --surface: #0c1426;
+  --raised: #131e37;
+  --line: #1d2b49;
+  --ink: #e8eef8;
+  --muted: #93a3be;
+  --brand: #4c8dff;
+  --brand-ink: #04101f;
+  --accent: #22d3ee;
+  --good: #3ddc97;
+  --warn: #f5b545;
+  --bad: #ff7b7f;
+  --night: #22c3e6;
+  --day: #f0782f;
+  --free: #00b894;
+  --control: #9887ef;
+  --neutral: #76839b;
+  --pos: #4c8dff;
+  --neg: #eb6263;
+  --mid: #22304d;
+  --cell-ink: #f4f7fc;
+  --glow: rgba(76, 141, 255, 0.16);
+}
+
+@theme inline {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-brand: var(--brand);
+  --color-brand-ink: var(--brand-ink);
+  --color-accent: var(--accent);
+  --color-night: var(--night);
+  --color-good: var(--good);
+  --color-warn: var(--warn);
+  --color-bad: var(--bad);
+}
+
+@layer base {
+  * { border-color: var(--line); }
+  body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); font-size: 14px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+  button, [role='button'], select, summary { cursor: pointer; }
+  :disabled { cursor: not-allowed; }
+  :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 6px; }
+  ::selection { background: color-mix(in srgb, var(--brand) 35%, transparent); }
+  .recharts-wrapper :focus, .recharts-surface:focus { outline: none; }
+  .recharts-surface:focus-visible { outline: 2px solid var(--brand); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+@layer components {
+  /* One soft light source from the top, used on public pages and the sign-in panel. */
+  .glow-top { background-image: radial-gradient(60rem 28rem at 30% -8rem, var(--glow), transparent 70%); }
+  .tabular { font-variant-numeric: tabular-nums; }
+}

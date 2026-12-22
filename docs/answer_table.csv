@@ -1,0 +1,13 @@
+id,question,answer,numerator,denominator,sql_file,validated
+1,How many delivered orders remain after cleaning across all 16 weeks?,"316,981 delivered orders",Delivered orders,None (count),sql/business_questions/q01_delivered_orders.sql,True
+2,"What is the net GMV by city since launch, and how do the cities rank?","1. Bengaluru INR 32,123,771.74; 2. Mumbai INR 29,164,027.49; 3. Gurugram INR 17,017,372.66; 4. Hyderabad INR 16,815,852.52","GMV - refunds, by city",None (total),sql/business_questions/q02_net_gmv_by_city.sql,True
+3,What percentage of orders since launch are night orders?,16.89%,Delivered night orders since launch,All delivered orders since launch,sql/business_questions/q03_night_order_share.sql,True
+4,What is the average order value of night and day orders since launch?,Night INR 475.08; day INR 575.30,GMV in the period,Delivered orders in the period,sql/business_questions/q04_average_order_value.sql,True
+5,What is the on-time delivery percentage for night and day orders since launch?,Night 80.31%; day 66.58%,Orders delivered within the promise,Delivered orders in the period,sql/business_questions/q05_on_time_delivery.sql,True
+6,What is the contribution margin per order for night and day orders since launch?,Night -INR 21.52; day INR 97.17,Contribution margin of the period,Delivered orders in the period,sql/business_questions/q06_contribution_margin_per_order.sql,True
+7,Which city has the most negative contribution margin per night order?,Hyderabad (-INR 52.14 per night order),Night contribution margin of the city,Delivered night orders of the city,sql/business_questions/q07_worst_city_night_margin.sql,True
+8,What is the night repeat rate since launch?,85.72%,Customers with 2+ night orders,Customers with 1+ night order,sql/business_questions/q08_night_repeat_rate.sql,True
+9,What is the refund rate (refunded GMV as a percentage of GMV) for night and day orders since launch?,Night 2.72%; day 1.81%,Refunded GMV of the period's orders,GMV of the period's delivered orders,sql/business_questions/q09_refund_rate.sql,True
+10,How many duplicate order rows were removed?,"3,685 rows",Duplicate rows moved to quarantine,None (count),sql/business_questions/q10_duplicate_rows_removed.sql,True
+11,How many raw rows have timestamps in UTC?,"102,224 rows",Raw rows stamped in UTC,All raw rows (for the share),sql/business_questions/q11_utc_raw_rows.sql,True
+12,"How many night orders per assigned user did the free-delivery and control groups place, and what is the lift?",Free delivery 0.7467; control 0.6501; lift +14.85%,Night orders of the group,"All assigned users of the group, including those who never ordered",sql/business_questions/q12_experiment_night_orders_per_user.sql,True

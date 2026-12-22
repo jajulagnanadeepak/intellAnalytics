@@ -1,0 +1,84 @@
+name: CI
+on:
+  push: {branches: [main]}
+  pull_request:
+permissions: {contents: read}
+concurrency: {group: "ci-${{ github.ref }}", cancel-in-progress: true}
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: {POSTGRES_USER: zippto, POSTGRES_PASSWORD: ci-only, POSTGRES_DB: zippto_test}
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U zippto" --health-interval 5s --health-retries 10
+    defaults: {run: {working-directory: backend}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip, cache-dependency-path: backend/requirements.txt}
+      - run: pip install -r requirements.txt
+      - run: ruff check app tests alembic
+      - run: python -m pytest tests/unit -q
+      - name: Get the dataset
+        id: data
+        continue-on-error: true
+        run: bash ../scripts/download_dataset.sh
+      - name: Integration tests on the full dataset, with PostgreSQL
+        if: steps.data.outcome == 'success'
+        env: {TEST_DATABASE_URL: "postgresql+psycopg://zippto:ci-only@localhost:5432/zippto_test"}
+        run: python -m pytest tests/integration -q
+
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults: {run: {working-directory: frontend}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 24, cache: npm, cache-dependency-path: frontend/package-lock.json}
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  # Real stack in containers, real browser. Skipped when the dataset cannot be downloaded.
+  e2e:
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env: {POSTGRES_PASSWORD: ci-only, SECRET_KEY: ci-only-key-ci-only-key-ci-only-key-ci}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check that the dataset can be reached
+        id: data
+        continue-on-error: true
+        run: bash scripts/download_dataset.sh
+      - if: steps.data.outcome == 'success'
+        name: Start the stack
+        run: |
+          docker compose up -d --build
+          for i in $(seq 1 120); do curl -sf localhost:8000/health/ready && break; sleep 5; done
+          curl -sf localhost:8000/health/ready
+          echo "ZIPPTO_PASSWORD=$(openssl rand -hex 12)" >> "$GITHUB_ENV"
+      - if: steps.data.outcome == 'success'
+        run: docker compose exec -T -e ZIPPTO_PASSWORD api python -m app.cli seed-demo > /dev/null
+      - if: steps.data.outcome == 'success'
+        uses: actions/setup-node@v4
+        with: {node-version: 24, cache: npm, cache-dependency-path: frontend/package-lock.json}
+      - if: steps.data.outcome == 'success'
+        working-directory: frontend
+        env: {WEB_PORT: "8080"}
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npx playwright test --project=desktop --project=tablet --project=mobile
+      - if: failure()
+        run: docker compose logs --tail 200
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with: {name: browser-tests, path: frontend/test-results}

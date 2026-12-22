@@ -1,0 +1,26 @@
+# Render blueprint: API with a persistent disk, managed PostgreSQL.
+# The disk keeps the warehouse between deploys. The pipeline needs about 1.5 GB of memory, so the free plan is too small.
+databases:
+  - name: zippto-db
+    plan: basic-256mb
+    databaseName: zippto
+    ipAllowList: []
+
+services:
+  - type: web
+    name: zippto-api
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    plan: standard
+    healthCheckPath: /health
+    disk: {name: data, mountPath: /app/data, sizeGB: 2}
+    envVars:
+      - {key: ENVIRONMENT, value: production}
+      - {key: DATA_DIR, value: /app/data}
+      - {key: SECRET_KEY, generateValue: true}
+      - {key: DATABASE_URL, fromDatabase: {name: zippto-db, property: connectionString}}
+      - {key: FORWARDED_ALLOW_IPS, value: "*"}
+      - {key: LLM_PROVIDER, value: none}
+      - {key: LLM_MODEL, sync: false}
+      - {key: LLM_API_KEY, sync: false}

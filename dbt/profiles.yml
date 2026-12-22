@@ -1,0 +1,7 @@
+zippto_night_owl:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: "{{ env_var('ZIPPTO_DUCKDB_PATH', '../data/processed/warehouse.duckdb') }}"
+      threads: 4

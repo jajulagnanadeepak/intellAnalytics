@@ -1,0 +1,164 @@
+version: 2
+
+models:
+  - name: dim_city
+    description: Canonical cities (4). raw_spellings lists every spelling seen in orders.csv.
+    columns:
+      - name: city_id
+        data_tests: [unique, not_null]
+      - name: city_name
+        data_tests:
+          - unique
+          - accepted_values:
+              arguments:
+                values: ['Bengaluru', 'Mumbai', 'Gurugram', 'Hyderabad']
+
+  - name: dim_stores
+    description: Dark stores; night_enabled stores carry the night store cost.
+    columns:
+      - name: store_id
+        data_tests: [unique, not_null]
+      - name: city_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_city'), field: city_id}
+
+  - name: dim_riders
+    columns:
+      - name: rider_id
+        data_tests: [unique, not_null]
+      - name: city_id
+        data_tests:
+          - relationships:
+              arguments: {to: ref('dim_city'), field: city_id}
+
+  - name: dim_customers
+    columns:
+      - name: customer_id
+        data_tests: [unique, not_null]
+      - name: experiment_group
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: ['free_delivery', 'control']}
+
+  - name: dim_date
+    columns:
+      - name: date_key
+        data_tests: [unique, not_null]
+
+  - name: dim_time
+    description: Minute-of-day in IST (1,440 rows).
+    columns:
+      - name: time_key
+        data_tests: [unique, not_null]
+      - name: rider_cost_per_order
+        data_tests: [not_null]
+
+  - name: fact_orders
+    description: One row per cleaned order (DELIVERED or CANCELLED); refunds pre-aggregated per order.
+    columns:
+      - name: order_id
+        data_tests: [unique, not_null]
+      - name: customer_id
+        data_tests:
+          - relationships:
+              arguments: {to: ref('dim_customers'), field: customer_id}
+      - name: store_id
+        data_tests:
+          - relationships:
+              arguments: {to: ref('dim_stores'), field: store_id}
+      - name: rider_id
+        data_tests:
+          - relationships:
+              arguments: {to: ref('dim_riders'), field: rider_id}
+      - name: city_id
+        data_tests:
+          - relationships:
+              arguments: {to: ref('dim_city'), field: city_id}
+      - name: date_key
+        data_tests:
+          - relationships:
+              arguments: {to: ref('dim_date'), field: date_key}
+      - name: time_key
+        data_tests:
+          - relationships:
+              arguments: {to: ref('dim_time'), field: time_key}
+      - name: status
+        data_tests:
+          - accepted_values:
+              arguments: {values: ['DELIVERED', 'CANCELLED']}
+      - name: source_timezone
+        data_tests:
+          - accepted_values:
+              arguments: {values: ['UTC', 'IST']}
+      - name: created_at_ist
+        data_tests: [not_null]
+
+  - name: fact_order_refunds
+    description: One row per refund event, linked to its parent order.
+    columns:
+      - name: refund_id
+        data_tests: [unique, not_null]
+      - name: order_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('fact_orders'), field: order_id}
+
+  - name: fact_experiment_assignments
+    columns:
+      - name: customer_id
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_customers'), field: customer_id}
+
+  - name: fact_store_night_costs
+    description: One row per night-enabled store per night since launch, including zero-order nights.
+    data_tests:
+      - dbt_utils_free_unique_combination:
+          arguments: {columns: ['store_id', 'night_date_key']}
+    columns:
+      - name: store_id
+        data_tests:
+          - relationships:
+              arguments: {to: ref('dim_stores'), field: store_id}
+
+  - name: fact_order_contribution
+    description: One row per delivered order with every contribution-margin component (cost_sheet.json definition).
+    columns:
+      - name: order_id
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments: {to: ref('fact_orders'), field: order_id}
+      - name: contribution_margin
+        data_tests: [not_null]
+
+  - name: fact_raw_order_rows
+    description: One row per raw orders.csv line (audit; no cleaning applied).
+    columns:
+      - name: source_row_number
+        data_tests: [unique, not_null]
+      - name: is_utc_stamped
+        data_tests: [not_null]
+
+  - name: fact_duplicate_rows_removed
+    description: One row per duplicate order row moved to quarantine.
+    columns:
+      - name: source_row_number
+        data_tests: [unique, not_null]
+
+  - name: mart_order_360
+    description: One row per delivered order with all dashboard filter attributes and margin components.
+    columns:
+      - name: order_id
+        data_tests:
+          - unique
+          - not_null
+      - name: experiment_group
+        data_tests: [not_null]
