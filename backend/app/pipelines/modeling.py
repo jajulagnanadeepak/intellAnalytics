@@ -20,12 +20,22 @@ from app.core.logging import get_logger
 log = get_logger(__name__)
 
 
+def _drop_disk_cache(live: Path) -> None:
+    """Saved analysis results belong to the old warehouse; their keys no longer match, so remove the files."""
+    import shutil
+
+    from app.core.cache import disk_cache_dir
+
+    shutil.rmtree(disk_cache_dir(live), ignore_errors=True)
+
+
 def _publish(built: Path, live: Path, timeout_seconds: float = 60) -> None:
     """Swap the new warehouse in. Readers hold the file for milliseconds; Windows refuses the swap meanwhile, so retry."""
     deadline = time.monotonic() + timeout_seconds
     while True:
         try:
             built.replace(live)
+            _drop_disk_cache(live)
             return
         except PermissionError as exc:
             if time.monotonic() > deadline:

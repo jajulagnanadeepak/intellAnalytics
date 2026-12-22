@@ -39,6 +39,27 @@ The browser only talks to one origin. That is why the session cookie can be stri
 
    Create all further accounts on the Settings page. `seed-demo` refuses to run in production.
 
+### Render Free (512 MB, no disk)
+
+The full pipeline needs about 1.1 GB and the slow analyses up to 0.67 GB at their peak, so neither can run on a 512 MB
+instance. The image therefore does both while it is **built** (Render builds have 8 GB): `python -m app.cli prebuild`
+runs the unchanged pipeline and saves the results of the slow analyses next to the warehouse. Every start, including
+each cold start after the free instance slept, finds the warehouse and those results in the image:
+
+* no disk is needed, and none must be mounted at `/app/data` (it would hide the data in the image);
+* the build's pipeline run (files, checksums, data-quality issues) is copied into PostgreSQL at the first start, once;
+* the API stays below about 320 MB under load (measured with every endpoint, 512 MB limit, 0.1 CPU);
+* analyses that are not saved are computed one at a time (`ANALYSIS_CONCURRENCY`, default 1);
+* "Run pipeline" answers 503 `insufficient_resources` instead of starting a run that would end the process.
+  To refresh the data, deploy again ("Manual Deploy > Clear build cache & deploy" downloads the dataset again).
+
+Settings: `ENVIRONMENT=production`, `SECRET_KEY`, `DATABASE_URL` (Supabase session pooler), `FORWARDED_ALLOW_IPS=*`,
+`ALLOW_REGISTRATION`. Leave `DATA_DIR` unset or set it to `/app/data`. The first start takes about two minutes on the free
+CPU; `/health` answers within seconds, `/health/ready` once the data can be served.
+
+To create the first administrator from the Render shell: `python -m app.cli create-user --email … --name … --role admin`.
+The command loads only what it needs (about 60 MB), so it can run next to the API.
+
 **Supabase instead of Render PostgreSQL:** remove the `databases` block and set `DATABASE_URL` to the *session pooler* connection string. `postgres://` and `postgresql://` addresses are both accepted.
 
 ## 2. Web application on Vercel
@@ -73,6 +94,8 @@ It writes due reports to `$DATA_DIR/reports`. A Render cron job cannot mount the
 | `MIGRATION_TIMEOUT_SECONDS` | no, `180` | Give up on the migrations after this long and exit with an error |
 | `PGCONNECT_TIMEOUT` | no, `15` | Seconds to wait for PostgreSQL to accept a connection |
 | `PIPELINE_MIN_MEMORY_MB` | no, `1500` | Below this container memory the first-start pipeline is skipped with a clear message (it fails at 1.2 GB, succeeds at 1.5 GB). `0` turns the check off |
+| `ANALYSIS_CONCURRENCY` | no, `1` | How many analyses that are not saved yet may be computed at the same time |
+| `PREBUILD_DATA` (build argument) | no, `true` | `docker build --build-arg PREBUILD_DATA=false` skips building the data into the image (faster local builds) |
 | `LLM_PROVIDER`, `LLM_MODEL`, `LLM_API_KEY`, `LLM_BASE_URL` | no | Language model of the assistant |
 | `CORS_ORIGINS` | no | Only if browsers call the API from another origin |
 | `SESSION_HOURS`, `LOGIN_MAX_FAILURES`, `LOGIN_LOCKOUT_MINUTES` | no | 8, 5, 15 |

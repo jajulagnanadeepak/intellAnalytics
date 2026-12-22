@@ -5,12 +5,15 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from functools import lru_cache
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-import duckdb
 from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.core.config import get_settings
+
+if TYPE_CHECKING:
+    import duckdb
 
 
 class Base(DeclarativeBase):
@@ -67,6 +70,8 @@ def check_database() -> bool:
 @contextmanager
 def duckdb_connection(path: Path | None = None, read_only: bool = True) -> Iterator[duckdb.DuckDBPyConnection]:
     """Open the analytical DuckDB warehouse."""
+    import duckdb  # here, not at the top: account commands and migrations do not need DuckDB
+
     path = path or get_settings().duckdb_path
     con = duckdb.connect(str(path), read_only=read_only)
     try:

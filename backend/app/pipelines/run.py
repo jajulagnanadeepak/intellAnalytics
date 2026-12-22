@@ -20,6 +20,7 @@ from app.core.config import Settings, get_settings
 from app.core.database import session_scope
 from app.core.exceptions import ConflictError
 from app.core.logging import configure_logging, get_logger
+from app.core.memory import release_memory
 from app.models import PipelineRun
 from app.pipelines.acquisition import acquire_dataset, sha256_file
 from app.pipelines.cleaning import clean_all
@@ -108,6 +109,12 @@ def run_pipeline(settings: Settings | None = None, *, force: bool = False, trigg
         for name, df in result.quarantine.items():
             _write_parquet_atomic(df, settings.quarantine_dir / f"{name}.parquet")
         _stage(run_pk, "clean", {"status": "SUCCESS", "seconds": round(time.perf_counter() - t, 2), "row_counts": result.metrics["row_counts"]})
+        # The cleaned tables are on disk now; dbt reads them from there. Release them before dbt starts, so the two memory peaks
+        # do not add up (measured: 1.35 GB held here while dbt needed another 0.57 GB). Issues and metrics are kept for step 5.
+        staged.clear()
+        result.tables.clear()
+        result.quarantine.clear()
+        release_memory()
 
         # 4. modelling (processed layer: DuckDB star schema via dbt)
         dbt_summary: dict = {"skipped": True}

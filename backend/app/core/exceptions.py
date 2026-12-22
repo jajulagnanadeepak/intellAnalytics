@@ -66,6 +66,13 @@ class QueryFailedError(ZipptoError):
     code = "query_failed"
 
 
+class InsufficientResourcesError(ZipptoError):
+    """The server is too small for the requested work; running it anyway would end the process."""
+
+    status_code = 503
+    code = "insufficient_resources"
+
+
 class LanguageModelError(ZipptoError):
     status_code = 502
     code = "language_model_unavailable"

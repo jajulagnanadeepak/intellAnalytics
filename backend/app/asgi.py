@@ -73,6 +73,23 @@ def run_migrations(timeout: float | None = None) -> None:
     log.info("database migrations: done in %.1f s", time.perf_counter() - started)
 
 
+def import_build_metadata() -> None:
+    """Record the image build's pipeline run in the real database (see app/services/build_import.py). Never fatal."""
+    try:
+        from app.core.config import get_settings
+        from app.core.database import get_engine
+        from app.services.build_import import import_build_run
+
+        log.info("build metadata: %s", import_build_run(get_settings().data_dir, get_engine()))
+    except Exception as exc:  # the API still serves analytics; only the pipeline history would be missing
+        log.warning("build metadata: not imported (%s); the Data Quality and Pipeline pages may be empty", type(exc).__name__)
+
+
+def prepare_database() -> None:
+    run_migrations()
+    import_build_metadata()
+
+
 def load_application() -> ASGIApp:
     started = time.perf_counter()
     log.info("application: importing")
@@ -218,4 +235,4 @@ def _environment() -> str:
     return os.environ.get("ENVIRONMENT", "development").strip().strip("\"'").strip().lower() or "development"
 
 
-app = StartupGate(migrate=run_migrations, load=load_application, after_ready=start_pipeline_if_needed)
+app = StartupGate(migrate=prepare_database, load=load_application, after_ready=start_pipeline_if_needed)

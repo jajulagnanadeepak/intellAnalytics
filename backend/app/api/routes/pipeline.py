@@ -9,8 +9,9 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_dq_service, require
 from app.core.config import Settings, get_settings
 from app.core.database import get_db
-from app.core.exceptions import ConflictError
+from app.core.exceptions import ConflictError, InsufficientResourcesError
 from app.core.logging import get_logger
+from app.core.storage import memory_limit_mb, memory_problem
 from app.models import User
 from app.repositories.pipeline_repository import PipelineRepository
 from app.schemas.data_quality import PipelineRunDetail, PipelineRunOut, PipelineRunsResponse, TriggerResponse
@@ -43,6 +44,12 @@ def run_details(run_id: int, svc: DataQualityService = Depends(get_dq_service)):
 @router.post("/runs", response_model=TriggerResponse, status_code=202, summary="Start a pipeline run in the background")
 def trigger(force: bool = False, user: User = Depends(require("data")), db: Session = Depends(get_db), settings: Settings = Depends(get_settings)) -> TriggerResponse:
     """Files whose checksum is unchanged are not ingested again unless ``force`` is set; results replace the old ones and never add to them."""
+    # The run happens inside this process. Where memory is too small it would be killed and take the API with it.
+    problem = memory_problem(memory_limit_mb(), settings.pipeline_min_memory_mb)
+    if problem:
+        raise InsufficientResourcesError(f"This server cannot run the pipeline: {problem}. The data shipped with this deployment was built "
+                                         "when the image was built; deploy again to rebuild it.", details={"memory_limit_mb": memory_limit_mb(),
+                                                                                                            "needed_mb": settings.pipeline_min_memory_mb})
     active = PipelineRepository(db).active_run(settings.pipeline_stale_minutes)
     db.commit()
     if active is not None or not _lock.acquire(blocking=False):
