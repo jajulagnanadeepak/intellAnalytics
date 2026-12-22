@@ -88,6 +88,15 @@ def warehouse_path() -> Path:
     return get_settings().duckdb_path
 
 
+def pipeline_blocker() -> str | None:
+    """Why the first-start pipeline cannot succeed here, or None."""
+    from app.core.config import get_settings
+    from app.core.storage import memory_limit_mb, memory_problem, writable_problem
+
+    settings = get_settings()
+    return writable_problem(settings.data_dir) or memory_problem(memory_limit_mb(), settings.pipeline_min_memory_mb)
+
+
 def _lowest_priority() -> None:  # pragma: no cover - runs in the child process on Linux
     os.nice(19)
     try:
@@ -103,6 +112,11 @@ def start_pipeline_if_needed() -> subprocess.Popen | None:
     path = warehouse_path()
     if path.exists():
         return None
+    problem = pipeline_blocker()
+    if problem:
+        log.error("pipeline: not started: %s. The API runs, but data pages answer data_not_ready until a warehouse exists. "
+                  "See /api/v1/health/ready and docs/DEPLOYMENT.md.", problem)
+        return None
     log.info("pipeline: no warehouse at %s; building it in the background. Data pages answer data_not_ready until it is done.", path)
     proc = subprocess.Popen([sys.executable, "-m", "app.pipelines.run"], cwd=BACKEND_DIR, preexec_fn=_lowest_priority if os.name == "posix" else None)
 
@@ -111,7 +125,7 @@ def start_pipeline_if_needed() -> subprocess.Popen | None:
         if code == 0:
             log.info("pipeline: finished")
         elif code in (-9, 137):
-            log.error("pipeline: stopped by the system (exit %s), most likely out of memory. The first run needs about 1.2 GB.", code)
+            log.error("pipeline: stopped by the system (exit %s), most likely out of memory. The first run needs about 1.5 GB.", code)
         else:
             log.error("pipeline: failed with exit status %s; see the pipeline page", code)
 

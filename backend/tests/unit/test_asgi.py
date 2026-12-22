@@ -132,6 +132,7 @@ def test_pipeline_starts_only_without_a_warehouse(monkeypatch, tmp_path) -> None
     monkeypatch.setattr(asgi.subprocess, "Popen", FakeProcess)
     warehouse = tmp_path / "warehouse.duckdb"
     monkeypatch.setattr(asgi, "warehouse_path", lambda: warehouse)
+    monkeypatch.setattr(asgi, "pipeline_blocker", lambda: None)
     monkeypatch.setenv("RUN_PIPELINE_IF_EMPTY", "false")
     assert asgi.start_pipeline_if_needed() is None
     monkeypatch.setenv("RUN_PIPELINE_IF_EMPTY", "true")

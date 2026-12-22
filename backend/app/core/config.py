@@ -94,6 +94,9 @@ class Settings(BaseSettings):
 
     # A run still marked RUNNING after this long is treated as crashed.
     pipeline_stale_minutes: int = 60
+    # Container memory the pipeline needs (measured: fails at 1.2 GB, succeeds at 1.5 GB). Below it the automatic
+    # first-start run is skipped with a clear message instead of being killed on every boot. 0 turns the check off.
+    pipeline_min_memory_mb: int = Field(default=1500, ge=0)
 
     # Business definitions (fixed by questions.md, applied everywhere).
     night_start_hour_ist: int = 0

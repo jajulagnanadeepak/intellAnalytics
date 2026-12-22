@@ -1,11 +1,37 @@
-.git
-.venv
-.env
+# Build context for backend/Dockerfile (docker build -f backend/Dockerfile .).
+# Allow-list: the image copies only backend/, dbt/ and sql/, so everything else stays out,
+# including anything added at the top level later. The dataset is not part of the image: the
+# container downloads it into DATA_DIR (the persistent disk) on its first start.
+*
+!backend/
+!dbt/
+!sql/
+
+# Inside the allowed folders: local environments, caches, build output and secrets.
+backend/.venv
+**/.venv
+**/venv
 **/__pycache__
+**/*.py[cod]
 **/.pytest_cache
 **/.ruff_cache
-data
-docs
-frontend
+**/.mypy_cache
+**/.coverage
+**/htmlcov
+**/*.egg-info
 dbt/target
 dbt/logs
+dbt/dbt_packages
+dbt/.user.yml
+**/.env
+**/.env.*
+
+# Logs, temporary and editor files
+**/*.log
+**/*.tmp
+**/*.swp
+**/*~
+**/.DS_Store
+**/Thumbs.db
+**/.idea
+**/.vscode

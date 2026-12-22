@@ -23,8 +23,15 @@ The browser only talks to one origin. That is why the session cookie can be stri
 1. Push the repository to GitHub.
 2. In Render choose *New > Blueprint* and select the repository. `render.yaml` creates the database, the disk and the service.
 3. Set `LLM_PROVIDER`, `LLM_MODEL` and `LLM_API_KEY` if you want the language model.
-4. The first start migrates the database and loads the data in the background. `https://<api>/health/ready` answers 200 when it is done.
-5. Open the service shell and create the first account:
+4. The server opens its port within seconds. Behind it, the migrations run, the application loads and, on the first
+   start, the pipeline builds the warehouse in the background. Meanwhile `/health` answers 200 with
+   `"status": "starting"` and other requests answer 503 with `Retry-After`. `https://<api>/health/ready` answers 200
+   when everything is done. If the migrations or the start fail, the log says why and the service exits, so Render
+   restarts it instead of serving errors (see `backend/app/asgi.py`).
+5. If the warehouse is missing, `https://<api>/api/v1/health/ready` says why: `storage_writable`, `memory_limit_mb`
+   against `pipeline_needs_mb`, and the status of the last pipeline run. On instances with less than 1.5 GB the pipeline
+   is not started at all, because it would be killed for lack of memory on every start.
+6. Open the service shell and create the first account:
 
    ```bash
    python -m app.cli create-user --email you@company.com --name "You" --role admin
@@ -63,6 +70,9 @@ It writes due reports to `$DATA_DIR/reports`. A Render cron job cannot mount the
 | `PORT` | set by the host | Port of the API |
 | `FORWARDED_ALLOW_IPS` | behind a proxy | Whose forwarded headers to trust; `*` only if the API is reachable through the proxy alone |
 | `RUN_PIPELINE_IF_EMPTY` | no, `true` | Load the data at the first start |
+| `MIGRATION_TIMEOUT_SECONDS` | no, `180` | Give up on the migrations after this long and exit with an error |
+| `PGCONNECT_TIMEOUT` | no, `15` | Seconds to wait for PostgreSQL to accept a connection |
+| `PIPELINE_MIN_MEMORY_MB` | no, `1500` | Below this container memory the first-start pipeline is skipped with a clear message (it fails at 1.2 GB, succeeds at 1.5 GB). `0` turns the check off |
 | `LLM_PROVIDER`, `LLM_MODEL`, `LLM_API_KEY`, `LLM_BASE_URL` | no | Language model of the assistant |
 | `CORS_ORIGINS` | no | Only if browsers call the API from another origin |
 | `SESSION_HOURS`, `LOGIN_MAX_FAILURES`, `LOGIN_LOCKOUT_MINUTES` | no | 8, 5, 15 |
