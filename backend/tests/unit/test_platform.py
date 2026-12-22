@@ -549,6 +549,14 @@ def test_second_run_is_refused_and_crashed_runs_are_closed(as_role, env) -> None
         assert not s.scalars(select(AuditEvent).where(AuditEvent.action == "pipeline_run")).all()
 
 
+def test_api_reference_is_served_under_api(app) -> None:
+    """The web proxies (Vite, nginx, Vercel) forward /api only, so the reference must live there."""
+    c = TestClient(app)
+    assert app.openapi_url == "/api/openapi.json" and app.docs_url == "/api/docs"
+    assert "/api/v1/auth/login" in c.get("/api/openapi.json").json()["paths"]
+    assert c.get("/api/docs").status_code == 200
+
+
 def test_routes_are_unique(app) -> None:
     seen = [(m, r.path) for r in app.routes if isinstance(r, APIRoute) for m in r.methods]
     assert len(seen) == len(set(seen))

@@ -77,6 +77,10 @@
   * { border-color: var(--line); }
   body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); font-size: 14px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
   button, [role='button'], select, summary { cursor: pointer; }
+  /* A grid without its own column template gets one column that may shrink. Otherwise the implicit "auto"
+     column grows to the widest table or chart inside it and pushes the page wider than a phone screen.
+     Tailwind's grid-cols-* utilities sit in a later layer, so they still win at every breakpoint. */
+  .grid { grid-template-columns: minmax(0, 1fr); }
   :disabled { cursor: not-allowed; }
   :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 6px; }
   ::selection { background: color-mix(in srgb, var(--brand) 35%, transparent); }

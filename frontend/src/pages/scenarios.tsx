@@ -77,7 +77,7 @@ export default function Scenarios() {
         {drafts.map((d, i) => <Button key={i} size="sm" aria-pressed={i === index} className={cn(i === index && 'border-brand/60 text-brand')} onClick={() => setIndex(i)}>{d.name || 'Untitled'}</Button>)}
         <Button size="sm" variant="ghost" disabled={drafts.length >= 6} onClick={() => add({ name: `Scenario ${drafts.length + 1}`, inputs: {} })}><Plus />Add</Button>
       </div>
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,26rem)_1fr]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
         <Card className="space-y-4 p-4 sm:p-5">
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Scenario name"><Input value={draft.name} maxLength={60} onChange={(e) => change({ name: e.target.value })} /></Field>

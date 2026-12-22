@@ -277,7 +277,10 @@ def test_large_responses(client) -> None:
 
 
 def test_every_analytics_route_is_covered(client) -> None:
-    spec = client.get("/openapi.json").json()["paths"]
+    # Read the schema where the application publishes it (under /api, so it also works through the web proxy).
+    schema = client.get(client.app.openapi_url)
+    assert schema.status_code == 200, f"{client.app.openapi_url} answered {schema.status_code}"
+    spec = schema.json()["paths"]
     routes = {p.removeprefix(f"{API}/").split("/{")[0] for p, ops in spec.items() if p.startswith(API) and "get" in ops}
     called = [p.split("?")[0] for p in GET_PATHS]
     assert all(any(c == r or c.startswith(r + "/") for c in called) for r in routes)
